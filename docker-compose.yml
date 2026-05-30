@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+
+  # ============================================================
+  # MySQL Database
+  # ============================================================
+  mysql:
+    image: mysql:8.0
+    container_name: assurance_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: assurance_db
+      MYSQL_USER: assurance_user
+      MYSQL_PASSWORD: assurance_pass
+    ports:
+      - "3307:3306"          # host:container (3307 pour éviter conflit local)
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - assurance_net
+
+  # ============================================================
+  # Spring Boot Application
+  # ============================================================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: assurance_app
+    restart: on-failure
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: assurance_db
+      DB_USER: root
+      DB_PASSWORD: root
+      SERVER_PORT: 8090
+      JWT_SECRET: assuranceSecretKey2025!@PFE#Secure
+      JWT_EXPIRATION: 1296000000
+    ports:
+      - "8090:8090"
+    networks:
+      - assurance_net
+
+# ============================================================
+# Volumes & Networks
+# ============================================================
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  assurance_net:
+    driver: bridge
